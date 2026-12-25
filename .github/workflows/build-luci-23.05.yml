@@ -130,3 +130,39 @@ jobs:
             logs/
           include-hidden-files: true
           if-no-files-found: warn
+
+  release:
+    name: Publish LuCI 23.05 firmware
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: lede-x86-64-luci-23.05
+          path: firmware
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZ: Asia/Shanghai
+        run: |
+          cd firmware
+          sha256sum -c sha256sums
+          test "$(cat source-revision.txt)" = "$GITHUB_SHA"
+          test "$(cat luci-branch.txt)" = "openwrt-23.05"
+          version="$(date +%Y.%m.%d)-$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          LEDE x86-64 generic firmware (LuCI 23.05, legacy Lua LuCI) from commit ${GITHUB_SHA}.
+
+          - Use *-squashfs-combined-efi.img.gz for UEFI boot.
+          - Use *-squashfs-combined.img.gz for legacy BIOS boot.
+          - The rootfs image contains only the root filesystem.
+          - LuCI defaults to Simplified Chinese. The manifest lists installed packages.
+          - config.seed is the resolved configuration; config.requested is the original seed.
+          EOF
+          gh release create "luci-23.05-$version" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "LEDE x86-64 LuCI 23.05 $version" \
+            --notes-file "$RUNNER_TEMP/notes.md" ./*
