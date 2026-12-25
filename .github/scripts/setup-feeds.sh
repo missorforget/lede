@@ -17,7 +17,7 @@ src-git routing https://github.com/coolsnowwolf/routing.git
 src-git telephony https://github.com/coolsnowwolf/telephony.git
 src-git helloworld https://github.com/fw876/helloworld.git
 src-git qmodem https://github.com/FUjr/modem_feeds.git
-src-git video https://github.com/coolsnowwolf/video
+# src-git video https://github.com/coolsnowwolf/video
 src-git nezha https://github.com/missorforget/openwrt_nezha.git
 src-git easytier https://github.com/EasyTier/luci-app-easytier.git
 src-git smpackage https://github.com/kenzok8/small-package
