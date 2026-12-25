@@ -1,0 +1,76 @@
+# LEDE x86-64 云编译（LuCI 23.05 / 25.12）
+
+本仓库是 **纯 GitHub Actions 配置仓库**，不包含 LEDE 源码。每次编译时会直接检出上游 `coolsnowwolf/lede` 的 `master` 最新代码，再注入本仓库的 `.config` 和补丁脚本，因此无需手动同步上游。
+
+默认目标：`x86/64 generic`，BIOS + UEFI 镜像，squashfs，APK 包管理，LuCI 默认简体中文。
+
+## 两个 Workflow
+
+| Workflow | LuCI 分支 | 适用场景 | 版本号补丁 |
+|---|---|---|---|
+| `Build LEDE x86-64 (LuCI 23.05)` | `coolsnowwolf/luci.git;openwrt-23.05` | 保留旧 Lua LuCI / LuCI 3.x 插件生态 | 需要 `scripts/apk-version.sh` 剥掉 `git-` 前缀 |
+| `Build LEDE x86-64 (LuCI 25.12)` | `coolsnowwolf/luci.git;openwrt-25.12` | 新版 ucode 界面，仍保留 `luci-compat` + `luci-lua-runtime` | 不需要 |
+
+两者互不干扰，均为手动触发，可同时运行。编译成功后自动创建 GitHub Release，tag 格式为 `luci-23.05-YYYY.MM.DD-<run>.<attempt>` 或 `luci-25.12-...`。
+
+## 仓库结构
+
+```
+.github/
+├── workflows/
+│   ├── build-luci-23.05.yml     # LuCI 23.05 编译 + 自动发版
+│   └── build-luci-25.12.yml     # LuCI 25.12 编译 + 自动发版
+├── scripts/
+│   ├── setup-feeds.sh           # 按 LuCI 分支生成 feeds.conf
+│   ├── diy-common.sh            # 两套共用的补丁
+│   ├── diy-23.05.sh             # 23.05 专属版本号补丁
+│   └── diy-25.12.sh             # 25.12 入口
+└── configs/
+    └── lede-x86-64.config       # 固件包配置（528 个选中包）
+```
+
+## 使用方法
+
+1. 打开本仓库 **Actions** 页。
+2. 选择 `Build LEDE x86-64 (LuCI 23.05)` 或 `Build LEDE x86-64 (LuCI 25.12)`，点击 **Run workflow** → **Run workflow**。
+3. 编译完成后到 **Releases** 页下载对应版本；也可以在该 Run 的 Artifacts 里下载 `lede-x86-64-luci-23.05` / `lede-x86-64-luci-25.12`。
+
+镜像选择：
+
+- `*-squashfs-combined-efi.img.gz`：UEFI 启动
+- `*-squashfs-combined.img.gz`：传统 BIOS 启动
+- `*-squashfs-rootfs.img.gz`：仅根文件系统
+
+Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的配置）、`config.requested`（原始种子配置）、`.manifest`（已安装包清单）、`source-revision.txt`（上游源码 commit）、`config-revision.txt`（本仓库配置 commit）。
+
+## 编译流程
+
+1. 检出上游 `coolsnowwolf/lede@master`（完整历史，供 `scripts/getver.sh` 与 toolchain 缓存匹配）。
+2. 检出本仓库 `.github/scripts` 与 `.github/configs`，注入工作区。
+3. 安装编译依赖，按分支生成 `feeds.conf`，执行 `./scripts/feeds update -a`，清理 smpackage 重复基础包目录，再 `./scripts/feeds install -a`。
+4. 复制 `.github/configs/lede-x86-64.config` 为 `.config`，执行对应 `diy-*.sh`，运行 `make defconfig`；被 defconfig 丢弃的包会列在 Step Summary 中。
+5. 复用 `dl` 下载缓存与 `.github/actions/prepare-build` 的 toolchain 缓存，执行 `make` 编译，失败自动降级 `-j1 V=s`。
+6. 校验镜像 SHA256 后上传 Artifact，并由 `release` job 创建 GitHub Release。
+
+## 关键补丁说明
+
+- **APK 版本号（仅 23.05）**：`coolsnowwolf/luci` 的 `openwrt-23.05` 分支 `findrev` 会生成 `git-26.267.64294~a52470b`，而 APK 规范要求版本号以数字开头。`diy-23.05.sh` 重写 `scripts/apk-version.sh`，新增 `-e 's/^git-//'`，输出 `26.267.64294~a52470b`，并带自检。
+- **APK 文件归属冲突**：`diy-common.sh` 给 `package/Makefile` 的 `apk add` 加 `--force-overwrite`，解决 `luci-app-ddns-go` 与 `ddns-go`、`luci-app-vlmcsd` 与 `vlmcsd` 等重复提供文件的问题。
+- **内核调试信息裁剪**：关闭 `CONFIG_KERNEL_DEBUG_INFO`、`CONFIG_KERNEL_DEBUG_INFO_BTF`、`CONFIG_KERNEL_DEBUG_INFO_BTF_MODULES`、`CONFIG_COLLECT_KERNEL_DEBUG`，避免 `pahole -J` 造成 OOM 并显著缩短编译时间。
+- **feeds 清理**：屏蔽 `src-git video`；在 `feeds update -a` 后删除 `feeds/smpackage` 中与官方 packages 重复的基础包目录（`base-files`、`dnsmasq`、`firewall*`、`fullconenat`、`libnftnl`、`nftables`、`ppp`、`opkg`、`ucl`、`upx`、`vsftpd*`、`miniupnpd-iptables`、`wireless-regdb`）。
+- **默认语言**：把 LuCI 的 `option lang` 设为 `zh_cn`，升级时保留用户已保存语言。
+
+## 自定义
+
+- 增删软件包：编辑 `.github/configs/lede-x86-64.config` 后提交，下次编译生效。
+- 调整 feeds：编辑 `.github/scripts/setup-feeds.sh`。
+- 调整补丁：编辑 `.github/scripts/diy-common.sh` 或 `diy-23.05.sh` / `diy-25.12.sh`。
+- 开启内核调试信息：注释掉 `diy-common.sh` 中对应的 `sed` 行（需 ≥8GB 内存或足够 swap）。
+
+## 常见问题
+
+**为什么 fork 里没有源码？** 本仓库只存放 Actions 配置，源码每次从 `coolsnowwolf/lede` 实时检出。若需恢复完整源码，在 GitHub fork 页点 **Sync fork** 即可；git 历史仍保留上游 commit。
+
+**日志出现 `Error: The operation was canceled` / `outcome=cancelled`？** 这是任务被主动取消，不是编译错误；真正的编译失败会显示 `Process completed with exit code N` 及 `##[error]`，并在失败时自动上传 `.config`、`feeds.conf`、`logs/` 诊断包。
+
+**某些包在 25.12 下不见了？** 看该 Run 的 Step Summary 中 `Dropped packages` 列表，通常是对应 LuCI 分支或第三方 feed 不再提供该包。
