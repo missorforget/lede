@@ -21,11 +21,26 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout upstream LEDE source
+        uses: actions/checkout@v7
         with:
+          repository: coolsnowwolf/lede
+          ref: master
           # scripts/getver.sh counts commits from LEDE's base revision.
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Checkout build configs from this fork
+        uses: actions/checkout@v7
+        with:
+          path: .build-configs
+          persist-credentials: false
+
+      - name: Install build configs
+        run: |
+          cp -r .build-configs/.github/scripts .github/
+          cp -r .build-configs/.github/configs .github/
+          rm -rf .build-configs
 
       - name: Prepare the runner
         run: |
@@ -100,6 +115,7 @@ jobs:
           cp .config firmware/config.seed
           cp .github/configs/lede-x86-64.config firmware/config.requested
           git rev-parse HEAD > firmware/source-revision.txt
+          echo "$GITHUB_SHA" > firmware/config-revision.txt
           echo "openwrt-25.12" > firmware/luci-branch.txt
           jq -r '.profiles.generic.images[].name' "$images/profiles.json" | while read -r name; do
             cp "$images/$name" firmware/
@@ -150,19 +166,23 @@ jobs:
         run: |
           cd firmware
           sha256sum -c sha256sums
-          test "$(cat source-revision.txt)" = "$GITHUB_SHA"
+          source_rev="$(cat source-revision.txt)"
+          config_rev="$(cat config-revision.txt)"
+          test -s "$source_rev"
+          test -s "$config_rev"
           test "$(cat luci-branch.txt)" = "openwrt-25.12"
           version="$(date +%Y.%m.%d)-$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
           cat > "$RUNNER_TEMP/notes.md" <<EOF
-          LEDE x86-64 generic firmware (LuCI 25.12) from commit ${GITHUB_SHA}.
+          LEDE x86-64 generic firmware (LuCI 25.12) from upstream commit ${source_rev}.
 
           - Use *-squashfs-combined-efi.img.gz for UEFI boot.
           - Use *-squashfs-combined.img.gz for legacy BIOS boot.
           - The rootfs image contains only the root filesystem.
           - LuCI defaults to Simplified Chinese. The manifest lists installed packages.
           - config.seed is the resolved configuration; config.requested is the original seed.
+          - Build configs from ${config_rev}.
           EOF
           gh release create "luci-25.12-$version" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" --target "$source_rev" \
             --title "LEDE x86-64 LuCI 25.12 $version" \
             --notes-file "$RUNNER_TEMP/notes.md" ./*
