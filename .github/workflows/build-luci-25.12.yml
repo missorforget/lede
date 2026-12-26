@@ -169,21 +169,20 @@ jobs:
           sha256sum -c sha256sums
           source_rev="$(cat source-revision.txt)"
           config_rev="$(cat config-revision.txt)"
-          test -s "$source_rev"
-          test -s "$config_rev"
+          test -n "$source_rev"
+          test -n "$config_rev"
           test "$(cat luci-branch.txt)" = "openwrt-25.12"
           version="$(date +%Y.%m.%d)-$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
-          cat > "$RUNNER_TEMP/notes.md" <<EOF
-          LEDE x86-64 generic firmware (LuCI 25.12) from upstream commit ${source_rev}.
-
-          - Use *-squashfs-combined-efi.img.gz for UEFI boot.
-          - Use *-squashfs-combined.img.gz for legacy BIOS boot.
-          - The rootfs image contains only the root filesystem.
-          - LuCI defaults to Simplified Chinese. The manifest lists installed packages.
-          - config.seed is the resolved configuration; config.requested is the original seed.
-          - Build configs from ${config_rev}.
-          EOF
+          printf '%s\n' \
+            "LEDE x86-64 generic firmware (LuCI 25.12) from upstream commit ${source_rev}." \
+            "" \
+            "- Use *-squashfs-combined-efi.img.gz for UEFI boot." \
+            "- Use *-squashfs-combined.img.gz for legacy BIOS boot." \
+            "- The rootfs image contains only the root filesystem." \
+            "- LuCI defaults to Simplified Chinese. The manifest lists installed packages." \
+            "- config.seed is the resolved configuration; config.requested is the original seed." \
+            "- Build configs from ${config_rev}." > "$RUNNER_TEMP/notes.md"
           gh release create "luci-25.12-$version" \
-            --repo "$GITHUB_REPOSITORY" --target "$source_rev" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "LEDE x86-64 LuCI 25.12 $version" \
             --notes-file "$RUNNER_TEMP/notes.md" ./*
