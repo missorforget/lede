@@ -26,8 +26,11 @@
 │   ├── diy-23.05.sh             # 23.05 专属版本号补丁
 │   └── diy-25.12.sh             # 25.12 入口
 └── configs/
-    └── lede-x86-64.config       # 固件包配置（528 个选中包）
+    ├── x86-23.05.config         # LuCI 23.05 使用的固件配置（538 个选中项）
+    └── x86-25.12.config         # LuCI 25.12 使用的固件配置（530 个选中项）
 ```
+
+两个 workflow 各用各的配置：`build-luci-23.05.yml` 读取 `.github/configs/x86-23.05.config`，`build-luci-25.12.yml` 读取 `.github/configs/x86-25.12.config`。
 
 ## 使用方法
 
@@ -48,9 +51,60 @@ Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的�
 1. 每次都从上游全新检出 `coolsnowwolf/lede@master`（`fetch-depth: 0`、`cache: false`，不使用任何源码缓存）。
 2. 检出本仓库 `.github/scripts` 与 `.github/configs`，注入工作区。
 3. 安装编译依赖，重新生成 `feeds.conf.default` 与 `feeds.conf`；先 `rm -rf feeds` 再 `./scripts/feeds update -a` 强制全量重新拉取所有 feed，清理 smpackage 重复基础包目录，最后 `./scripts/feeds install -a`。
-4. 复制 `.github/configs/lede-x86-64.config` 为 `.config`，执行对应 `diy-*.sh`，运行 `make defconfig`；被 defconfig 丢弃的包会列在 Step Summary 中。
+4. 复制对应配置（23.05 用 `.github/configs/x86-23.05.config`，25.12 用 `.github/configs/x86-25.12.config`）为 `.config`，执行对应 `diy-*.sh`，运行 `make defconfig`；被 defconfig 丢弃的包会列在 Step Summary 中。
 5. `rm -rf dl` 清空下载缓存后重新下载全部包源码，由 `.github/actions/prepare-build` 按源码树哈希精确匹配复用预编译 toolchain 二进制（不复用任何固件源码），执行 `make` 编译，失败自动降级 `-j1 V=s`。
 6. 校验镜像 SHA256 后上传 Artifact，并由 `release` job 创建 GitHub Release。
+
+## 镜像包含的包
+
+两版镜像的完整已安装包清单以每次 Release 附件里的 `openwrt-x86-64-generic.manifest` 为准；声明式配置见 `.github/configs/x86-23.05.config` 与 `.github/configs/x86-25.12.config`。两版均输出 x86-64 generic、APK、squashfs 的 BIOS/UEFI 双镜像，LuCI 默认简体中文。
+
+| 分类 | LuCI 23.05 | LuCI 25.12 |
+|---|---|---|
+| 配置文件选中项 | 538 | 530 |
+| LuCI 应用（`luci-app-*`） | 26 个 | 25 个 |
+| 内核模块（`kmod-*`） | 185 个 | 188 个 |
+| Docker 套件 | docker / dockerd / containerd / runc | 另加 docker-compose |
+
+### LuCI 应用
+
+- **23.05（26）**：accesscontrol、arpbind、autoreboot、cloudflared、daede_daed、ddns-go、design-config、diskman、dockerman、easytier、filetransfer、firewall、mosdns、nezha-agent_v0、nlbwmon、opkg、passwall、socat、ssr-plus、store、ttyd、turboacc、upnp、vlmcsd、vsftpd、wol
+- **25.12（25）**：arpbind、autoreboot、cloudflared、daede_daed、ddns-go、diskman、dockerman、easytier-next、filetransfer、firewall、mosdns、nezha-agent_v0、nlbwmon、oui、package-manager、passwall、socat、ssr-plus、store、ttyd、turboacc、upnp、vlmcsd、vsftpd、wol
+
+两版 LuCI 核心均为 `luci` / `luci-base` / `luci-mod-admin-full` / `luci-compat` / `luci-lua-runtime` / `luci-light`，主题为 `bootstrap` 与 `design`，并带对应的 `zh-cn` 语言包。
+
+### 代理与网络工具
+
+- **passwall**：23.05 含 Xray、SingBox、ShadowsocksR Libev、Shadowsocks Libev、Haproxy、GeoView 与 nftables 透明代理；25.12 含 Xray、SingBox、ShadowsocksR Libev、GeoView 与 nftables 透明代理。
+- **ssr-plus**：Xray、MosDNS、GeoData、HTTP Proxy、Shadowsocks NONE Client/Server 与 nftables 透明代理。
+- **独立组件**：xray-core、sing-box、shadowsocksr-libev（ssr-local/redir/server）、shadowsocks-libev（仅 23.05）、microsocks、ipt2socks、3proxy、dns2socks、dns2tcp、chinadns-ng、v2ray-geoip、v2ray-geosite、geoview、cloudflared、gost（仅 25.12）、easytier（23.05）/ easytier-next（25.12）、daede/daed、nezha-agent_v0、vlmcsd。
+
+### DNS、内网与文件服务
+
+- **DNS/DHCP**：dnsmasq-full（DHCP / DHCPv6 / ipset / nftset / TFTP）、mosdns、ddns-go、ddns-scripts（aliyun / dnspod / services）。
+- **旁路由 / 内网**：ipset、iptables 与 nftables 透明代理组件、haproxy（仅 23.05）、miniupnpd-iptables（23.05）/ miniupnpd-nftables（25.12）、nlbwmon、wol、6in4。
+- **服务组件**：ttyd、vsftpd（23.05 为 vsftpd-alt）、socat、taskd、shellsync、tini、qmodem 及其 modem 选项、coremark、smartmontools、lm-sensors。
+- **存储 / 文件系统**：btrfs-progs、e2fsprogs、mkf2fs、parted、lsblk、cfdisk、block-mount、automount、usb-storage/UAS 内核模块；25.12 另有 exfat-fsck、exfat-mkfs、dosfstools。
+
+### Docker 与虚拟化
+
+docker、dockerd、containerd、runc 与 dockerman（LuCI），25.12 额外包含 docker-compose。
+
+### 内核模块与固件
+
+- **网卡驱动**：e1000/e1000e、igb/igbvf、igc、i40e/iavf、ixgbe/ixgbevf、r8125-rss / r8126-rss、r8168、tg3、bnx2/bnx2x、atlantic、amd-xgbe、mlx4/mlx5、vmxnet3、virtio/veth，以及 USB 网卡与 AQC111 / AX88179 / RTL8150。
+- **文件系统与存储**：ext4、f2fs、exfat、ntfs3、vfat、btrfs、USB storage / UAS、scsi、sdhci。
+- **防火墙 / 转发**：iptables（含 tproxy / offload）、nftables（fullcone / nat / offload / tproxy / fib / socket）、nf-conntrack / nat / flow / ipvs、tcp-bbr、sched-bpf。
+- **显示 / 固件 / 微码**：i915（含 guc / huc / dmc / gsc）、amdgpu、DRM 辅助模块、amd64-microcode、intel-microcode，以及 i915 / amdgpu / bnx2 / bnx2x firmware。
+
+### 两版主要差异
+
+| | 仅 23.05 | 仅 25.12 |
+|---|---|---|
+| LuCI 应用 | accesscontrol、design-config、opkg、easytier | package-manager、oui、easytier-next |
+| 代理 / 网络 | shadowsocks-libev、haproxy、passwall 的 Shadowsocks Libev 与 Haproxy 选项 | gost、docker-compose、miniupnpd-nftables（23.05 为 iptables 版） |
+| 存储 / 工具 | — | dosfstools、exfat-fsck、exfat-mkfs、flock、geo2txt |
+| 内核 / 字符集 | kmod-ipt-offload | kmod-fs-msdos、kmod-nls-cp932 / cp936 / cp950、ucode-mod-log / socket |
 
 ## 关键补丁说明
 
@@ -62,7 +116,7 @@ Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的�
 
 ## 自定义
 
-- 增删软件包：编辑 `.github/configs/lede-x86-64.config` 后提交，下次编译生效。
+- 增删软件包：23.05 编辑 `.github/configs/x86-23.05.config`，25.12 编辑 `.github/configs/x86-25.12.config`，提交后下次编译生效。
 - 调整 feeds：编辑 `.github/scripts/setup-feeds.sh`。
 - 调整补丁：编辑 `.github/scripts/diy-common.sh` 或 `diy-23.05.sh` / `diy-25.12.sh`。
 - 开启内核调试信息：注释掉 `diy-common.sh` 中对应的 `sed` 行（需 ≥8GB 内存或足够 swap）。

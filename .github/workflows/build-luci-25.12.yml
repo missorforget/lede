@@ -78,14 +78,14 @@ jobs:
 
       - name: Configure custom build
         run: |
-          cp .github/configs/lede-x86-64.config .config
+          cp .github/configs/x86-25.12.config .config
           bash .github/scripts/diy-25.12.sh
           make defconfig
           echo "Selected packages: $(grep -c '^CONFIG_PACKAGE_.*=y$' .config)"
 
           # Report packages from the requested config that this LuCI branch cannot provide
           comm -23 \
-            <(grep '^CONFIG_PACKAGE_.*=y$' .github/configs/lede-x86-64.config | sort) \
+            <(grep '^CONFIG_PACKAGE_.*=y$' .github/configs/x86-25.12.config | sort) \
             <(grep '^CONFIG_PACKAGE_.*=y$' .config | sort) > "$RUNNER_TEMP/dropped.txt" || true
           if [ -s "$RUNNER_TEMP/dropped.txt" ]; then
             echo "::warning::$(wc -l < "$RUNNER_TEMP/dropped.txt") requested packages were dropped by defconfig"
@@ -117,7 +117,7 @@ jobs:
           cp "$images"/{profiles.json,config.buildinfo,feeds.buildinfo,version.buildinfo} firmware/
           cp "$images/$prefix.manifest" "$images/$prefix-kernel.bin" firmware/
           cp .config firmware/config.seed
-          cp .github/configs/lede-x86-64.config firmware/config.requested
+          cp .github/configs/x86-25.12.config firmware/config.requested
           : > feeds-revisions.txt
           for d in feeds/*; do
             [ -d "$d/.git" ] || continue
