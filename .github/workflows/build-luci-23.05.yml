@@ -105,6 +105,8 @@ jobs:
           grep -Fx 'CONFIG_PACKAGE_luci-app-opkg=y' .config
           grep -Fx 'CONFIG_PACKAGE_luci-app-socat=y' .config
           ! grep -q '^CONFIG_PACKAGE_luci-app-accesscontrol=y$' .config
+          ! grep -q '^CONFIG_PACKAGE_luci-app-turboacc=y$' .config
+          ! grep -q '^CONFIG_PACKAGE_kmod-ipt-offload=y$' .config
 
       - name: Clean source download cache
         run: rm -rf dl
