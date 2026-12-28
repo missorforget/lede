@@ -44,4 +44,7 @@ if grep -q '+luci-app-opkg' "$luci_col"; then
 fi
 echo "luci collection deps: $(sed -n '/^LUCI_DEPENDS/,/^$/p' "$luci_col" | tr '\n' ' ')"
 
+# 让 prepare-tmpinfo 重新扫描包元数据，否则 defconfig 会沿用旧的依赖关系
+rm -f tmp/.packageinfo tmp/.config-package.in tmp/.packagedeps tmp/.packageauxvars tmp/.config-feeds.in
+
 echo "LuCI 23.05 DIY applied."
