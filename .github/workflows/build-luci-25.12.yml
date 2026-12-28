@@ -88,7 +88,7 @@ jobs:
             <(grep '^CONFIG_PACKAGE_.*=y$' .github/configs/x86-25.12.config | sort) \
             <(grep '^CONFIG_PACKAGE_.*=y$' .config | sort) > "$RUNNER_TEMP/dropped.txt" || true
           if [ -s "$RUNNER_TEMP/dropped.txt" ]; then
-            echo "::warning::$(wc -l < "$RUNNER_TEMP/dropped.txt") requested packages were dropped by defconfig"
+            echo "::warning::$(wc -l < "$RUNNER_TEMP/dropped.txt") requested packages/options were dropped by defconfig"
             echo "### Dropped packages (LuCI 25.12)" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             cat "$RUNNER_TEMP/dropped.txt" >> "$GITHUB_STEP_SUMMARY"

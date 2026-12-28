@@ -112,16 +112,16 @@ docker、dockerd、containerd、runc 与 dockerman（LuCI），25.12 额外包�
 - **23.05 使用 opkg、25.12 使用 APK**：`x86-23.05.config` 关闭 `CONFIG_USE_APK`（`include/target.mk` 的默认包随之从 `apk-openssl` 切回 `opkg`），显式选中 `opkg`、`luci-app-opkg`、`luci-i18n-opkg-zh-cn`，并由 `diy-23.05.sh` 在 `defconfig` 前校验；`x86-25.12.config` 保持 `CONFIG_USE_APK=y` 与 `luci-app-package-manager`。两版产物格式分别为 `.ipk` 与 `.apk`，不能混用；`luci-app-store`（iStore）按 `USE_APK` 自动选择 `root-opkg` 或 `root-apk` 资源。
 - **文件归属冲突**：`diy-common.sh` 给 `package/Makefile` 加 `--force-overwrite`：25.12 加在 `apk add` 上，23.05（opkg 模式）加在 `opkg install` 上，解决 `luci-app-ddns-go` 与 `ddns-go`、`luci-app-vlmcsd` 与 `vlmcsd` 等重复提供文件的问题；脚本按 `CONFIG_USE_APK` 自检对应分支。
 - **iStore 中文语言包**：`smpackage` 的 `luci-app-store/src/Makefile` 安装翻译时直接用 `$(LUCI_LANGUAGES)` 拼 `po/$(lang)`，而 `luci.mk` 会把 `zh-cn` 重命名为 `zh_Hans`，导致只生成 `iStore.zh-tw.lmo`、缺少 `iStore.zh-cn.lmo`，简体中文下商店回退成英文。`diy-common.sh` 改为用 `LuciPoDir` 定位 `po` 目录并把 `zh_Hans` 还原为 `zh-cn` 后缀，两版镜像都会自带 `/usr/lib/lua/luci/i18n/iStore.zh-cn.lmo`。
-- **内核调试信息裁剪**：关闭 `CONFIG_KERNEL_DEBUG_INFO`、`CONFIG_KERNEL_DEBUG_INFO_BTF`、`CONFIG_KERNEL_DEBUG_INFO_BTF_MODULES`、`CONFIG_COLLECT_KERNEL_DEBUG`，避免 `pahole -J` 造成 OOM 并显著缩短编译时间。
+- **内核调试信息裁剪**：关闭 `CONFIG_KERNEL_DEBUG_INFO`、`CONFIG_KERNEL_DEBUG_INFO_BTF`、`CONFIG_KERNEL_DEBUG_INFO_BTF_MODULES`、`CONFIG_COLLECT_KERNEL_DEBUG`，避免 `pahole -J` 造成 OOM 并显著缩短编译时间；`diy-common.sh` 改写后会校验这些符号确实未被启用，种子配置本身仍保留原值。
 - **feeds 清单与清理**：`setup-feeds.sh` 每次重新生成 `feeds.conf.default`（含 packages / luci 三分支注释 / routing / telephony / helloworld / qmodem / video 屏蔽 / targets、oldpackages、custom 注释 / nezha / easytier / smpackage）和 `feeds.conf`（按当前 workflow 动态启用 `openwrt-23.05` 或 `openwrt-25.12`）；`feeds update -a` 后删除 `feeds/smpackage` 中与官方 packages 重复的基础包目录（`base-files`、`dnsmasq`、`firewall*`、`fullconenat`、`libnftnl`、`nftables`、`ppp`、`opkg`、`ucl`、`upx`、`vsftpd*`、`miniupnpd-iptables`、`wireless-regdb`）。
-- **默认语言**：把 LuCI 的 `option lang` 设为 `zh_cn`，升级时保留用户已保存语言。
+- **默认语言**：把 LuCI 的 `option lang` 设为 `zh_cn`，升级时保留用户已保存语言；`diy-common.sh` 会校验替换是否生效。
 
 ## 自定义
 
 - 增删软件包：23.05 编辑 `.github/configs/x86-23.05.config`，25.12 编辑 `.github/configs/x86-25.12.config`，提交后下次编译生效。
 - 调整 feeds：编辑 `.github/scripts/setup-feeds.sh`。
 - 调整补丁：编辑 `.github/scripts/diy-common.sh` 或 `diy-23.05.sh` / `diy-25.12.sh`。
-- 开启内核调试信息：注释掉 `diy-common.sh` 中对应的 `sed` 行（需 ≥8GB 内存或足够 swap）。
+- 开启内核调试信息：移除 `diy-common.sh` 第 1 项里的 `sed` 命令及其后的校验循环（需 ≥8GB 内存或足够 swap）。
 
 ## 常见问题
 

@@ -24,10 +24,15 @@ do
   grep -q "^${sym}$" .config || { echo "ERROR: missing ${sym} in .config" >&2; exit 1; }
 done
 
-# 确认 feeds/luci 23.05 集合包保留了原始 +luci-app-opkg 依赖（不再剥离）。
+# 检查 feeds/luci 23.05 集合包是否仍自带 +luci-app-opkg 依赖（不修改它，仅做诊断/告警）。
 luci_col="feeds/luci/collections/luci/Makefile"
 if [ -f "$luci_col" ]; then
   echo "luci collection deps: $(sed -n '/^LUCI_DEPENDS/,/^$/p' "$luci_col" | tr '\n' ' ')"
+  if ! grep -q '+luci-app-opkg' "$luci_col"; then
+    echo "WARNING: $luci_col no longer depends on +luci-app-opkg; relying on explicit CONFIG_PACKAGE_luci-app-opkg=y" >&2
+  fi
+else
+  echo "WARNING: $luci_col not found; skipping luci collection dependency check" >&2
 fi
 
 # 让 prepare-tmpinfo 重新扫描包元数据，否则 defconfig 会沿用旧的依赖关系
