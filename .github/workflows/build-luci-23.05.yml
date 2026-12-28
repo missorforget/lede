@@ -74,6 +74,10 @@ jobs:
           rm -rf feeds
           ./scripts/feeds update -a
           rm -rf feeds/smpackage/{base-files,dnsmasq,firewall*,fullconenat,libnftnl,nftables,ppp,opkg,ucl,upx,vsftpd*,miniupnpd-iptables,wireless-regdb}
+          # 23.05 的 luci feed 自带一个旧 iptables 版 luci-app-socat；删除它并重建 luci 索引，
+          # 让随后的 feeds install 选中 smpackage 的 fw4/uci 版 luci-app-socat。
+          rm -rf feeds/luci/applications/luci-app-socat feeds/luci.tmp feeds/luci.index
+          ./scripts/feeds update -i luci
           ./scripts/feeds install -a
 
       - name: Configure custom build
@@ -99,6 +103,8 @@ jobs:
           grep -Fx '# CONFIG_USE_APK is not set' .config
           grep -Fx 'CONFIG_PACKAGE_opkg=y' .config
           grep -Fx 'CONFIG_PACKAGE_luci-app-opkg=y' .config
+          grep -Fx 'CONFIG_PACKAGE_luci-app-socat=y' .config
+          ! grep -q '^CONFIG_PACKAGE_luci-app-accesscontrol=y$' .config
 
       - name: Clean source download cache
         run: rm -rf dl

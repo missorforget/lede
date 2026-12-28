@@ -26,7 +26,7 @@
 │   ├── diy-23.05.sh             # 23.05 专属校验（opkg 模式 / luci-app-opkg）
 │   └── diy-25.12.sh             # 25.12 入口
 └── configs/
-    ├── x86-23.05.config         # LuCI 23.05 使用的固件配置（519 个选中项）
+    ├── x86-23.05.config         # LuCI 23.05 使用的固件配置（517 个选中项）
     └── x86-25.12.config         # LuCI 25.12 使用的固件配置（510 个选中项）
 ```
 
@@ -50,7 +50,7 @@ Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的�
 
 1. 每次都从上游全新检出 `coolsnowwolf/lede@master`（`fetch-depth: 0`、`cache: false`，不使用任何源码缓存）。
 2. 检出本仓库 `.github/scripts` 与 `.github/configs`，注入工作区。
-3. 安装编译依赖，重新生成 `feeds.conf.default` 与 `feeds.conf`；先 `rm -rf feeds` 再 `./scripts/feeds update -a` 强制全量重新拉取所有 feed，清理 smpackage 重复基础包目录，最后 `./scripts/feeds install -a`。
+3. 安装编译依赖，重新生成 `feeds.conf.default` 与 `feeds.conf`；先 `rm -rf feeds` 再 `./scripts/feeds update -a` 强制全量重新拉取所有 feed，清理 smpackage 重复基础包目录；23.05 还会删除 `feeds/luci/applications/luci-app-socat` 并重建 luci 索引，让 smpackage 的 fw4/uci 版 socat 生效，最后 `./scripts/feeds install -a`。
 4. 复制对应配置（23.05 用 `.github/configs/x86-23.05.config`，25.12 用 `.github/configs/x86-25.12.config`）为 `.config`，执行对应 `diy-*.sh`，运行 `make defconfig`；被 defconfig 丢弃的包会列在 Step Summary 中。
 5. `rm -rf dl` 清空下载缓存后重新下载全部包源码，由 `.github/actions/prepare-build` 按源码树哈希精确匹配复用预编译 toolchain 二进制（不复用任何固件源码），执行 `make` 编译，失败自动降级 `-j1 V=s`。
 6. 校验镜像 SHA256 后上传 Artifact，并由 `release` job 创建 GitHub Release。
@@ -61,14 +61,14 @@ Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的�
 
 | 分类 | LuCI 23.05 | LuCI 25.12 |
 |---|---|---|
-| 配置文件选中项 | 519 | 510 |
-| LuCI 应用（`luci-app-*`） | 24 个 | 23 个 |
+| 配置文件选中项 | 517 | 510 |
+| LuCI 应用（`luci-app-*`） | 23 个 | 23 个 |
 | 内核模块（`kmod-*`） | 185 个 | 188 个 |
 | Docker 套件 | docker / dockerd / containerd / runc | 另加 docker-compose |
 
 ### LuCI 应用
 
-- **23.05（24）**：accesscontrol、arpbind、autoreboot、cloudflared、ddns-go、design-config、diskman、dockerman、easytier、filetransfer、firewall、mosdns、nezha-agent_v0、nlbwmon、opkg、passwall、socat、ssr-plus、store、ttyd、turboacc、vlmcsd、vsftpd、wol
+- **23.05（23）**：arpbind、autoreboot、cloudflared、ddns-go、design-config、diskman、dockerman、easytier、filetransfer、firewall、mosdns、nezha-agent_v0、nlbwmon、opkg、passwall、socat、ssr-plus、store、ttyd、turboacc、vlmcsd、vsftpd、wol
 - **25.12（23）**：arpbind、autoreboot、cloudflared、ddns-go、diskman、dockerman、easytier-next、filetransfer、firewall、mosdns、nezha-agent_v0、nlbwmon、oui、package-manager、passwall、socat、ssr-plus、store、ttyd、turboacc、vlmcsd、vsftpd、wol
 
 两版 LuCI 核心均为 `luci` / `luci-base` / `luci-mod-admin-full` / `luci-compat` / `luci-lua-runtime` / `luci-light`，主题为 `bootstrap` 与 `design`，并带对应的 `zh-cn` 语言包。
@@ -102,7 +102,7 @@ docker、dockerd、containerd、runc 与 dockerman（LuCI），25.12 额外包�
 | | 仅 23.05 | 仅 25.12 |
 |---|---|---|
 | 包管理 | opkg / ipk（`luci-app-opkg`） | APK / apk（`luci-app-package-manager`） |
-| LuCI 应用 | accesscontrol、design-config、easytier、opkg | package-manager、oui、easytier-next |
+| LuCI 应用 | design-config、easytier、opkg | package-manager、oui、easytier-next |
 | 代理 / 网络 | shadowsocks-libev、haproxy、passwall 的 Shadowsocks Libev 与 Haproxy 选项 | docker-compose |
 | 存储 / 工具 | — | dosfstools、exfat-fsck、exfat-mkfs、flock、geo2txt |
 | 内核 / 字符集 | kmod-ipt-offload | kmod-fs-msdos、kmod-nls-cp932 / cp936 / cp950、ucode-mod-log / socket |
@@ -111,9 +111,10 @@ docker、dockerd、containerd、runc 与 dockerman（LuCI），25.12 额外包�
 
 - **23.05 使用 opkg、25.12 使用 APK**：`x86-23.05.config` 关闭 `CONFIG_USE_APK`（`include/target.mk` 的默认包随之从 `apk-openssl` 切回 `opkg`），显式选中 `opkg`、`luci-app-opkg`、`luci-i18n-opkg-zh-cn`，并由 `diy-23.05.sh` 在 `defconfig` 前校验；`x86-25.12.config` 保持 `CONFIG_USE_APK=y` 与 `luci-app-package-manager`。两版产物格式分别为 `.ipk` 与 `.apk`，不能混用；`luci-app-store`（iStore）按 `USE_APK` 自动选择 `root-opkg` 或 `root-apk` 资源。
 - **文件归属冲突**：`diy-common.sh` 给 `package/Makefile` 加 `--force-overwrite`：25.12 加在 `apk add` 上，23.05（opkg 模式）加在 `opkg install` 上，解决 `luci-app-ddns-go` 与 `ddns-go`、`luci-app-vlmcsd` 与 `vlmcsd` 等重复提供文件的问题；脚本按 `CONFIG_USE_APK` 自检对应分支。
+- **23.05 socat 改用 smpackage 版**：`feeds/luci`（openwrt-23.05）自带的 `luci-app-socat` 其 `/etc/init.d/socat` 直接调用 `iptables/ip6tables` 维护 `SOCAT` 链；smpackage 的同名包使用 `uci set firewall.socat=rule` + `/etc/init.d/firewall reload`，适配 fw4/nftables。`build-luci-23.05.yml` 在 `feeds install -a` 前删除 luci 版目录并重建 luci 索引，`diy-23.05.sh` 校验 `package/feeds/smpackage/luci-app-socat` 已链接且脚本为 uci firewall 版本。
 - **iStore 中文语言包**：`smpackage` 的 `luci-app-store/src/Makefile` 安装翻译时直接用 `$(LUCI_LANGUAGES)` 拼 `po/$(lang)`，而 `luci.mk` 会把 `zh-cn` 重命名为 `zh_Hans`，导致只生成 `iStore.zh-tw.lmo`、缺少 `iStore.zh-cn.lmo`，简体中文下商店回退成英文。`diy-common.sh` 改为用 `LuciPoDir` 定位 `po` 目录并把 `zh_Hans` 还原为 `zh-cn` 后缀，两版镜像都会自带 `/usr/lib/lua/luci/i18n/iStore.zh-cn.lmo`。
 - **内核调试信息裁剪**：关闭 `CONFIG_KERNEL_DEBUG_INFO`、`CONFIG_KERNEL_DEBUG_INFO_BTF`、`CONFIG_KERNEL_DEBUG_INFO_BTF_MODULES`、`CONFIG_COLLECT_KERNEL_DEBUG`，避免 `pahole -J` 造成 OOM 并显著缩短编译时间；`diy-common.sh` 改写后会校验这些符号确实未被启用，种子配置本身仍保留原值。
-- **feeds 清单与清理**：`setup-feeds.sh` 每次重新生成 `feeds.conf.default`（含 packages / luci 三分支注释 / routing / telephony / helloworld / qmodem / video 屏蔽 / targets、oldpackages、custom 注释 / nezha / easytier / smpackage）和 `feeds.conf`（按当前 workflow 动态启用 `openwrt-23.05` 或 `openwrt-25.12`）；`feeds update -a` 后删除 `feeds/smpackage` 中与官方 packages 重复的基础包目录（`base-files`、`dnsmasq`、`firewall*`、`fullconenat`、`libnftnl`、`nftables`、`ppp`、`opkg`、`ucl`、`upx`、`vsftpd*`、`miniupnpd-iptables`、`wireless-regdb`）。
+- **feeds 清单与清理**：`setup-feeds.sh` 每次重新生成 `feeds.conf.default`（含 packages / luci 三分支注释 / routing / telephony / helloworld / qmodem / video 屏蔽 / targets、oldpackages、custom 注释 / nezha / easytier / smpackage）和 `feeds.conf`（按当前 workflow 动态启用 `openwrt-23.05` 或 `openwrt-25.12`）；`feeds update -a` 后删除 `feeds/smpackage` 中与官方 packages 重复的基础包目录（`base-files`、`dnsmasq`、`firewall*`、`fullconenat`、`libnftnl`、`nftables`、`ppp`、`opkg`、`ucl`、`upx`、`vsftpd*`、`miniupnpd-iptables`、`wireless-regdb`）；23.05 还会删除 `feeds/luci/applications/luci-app-socat`、`feeds/luci.tmp`、`feeds/luci.index` 并执行 `./scripts/feeds update -i luci` 重建索引，使包名相同的 `luci-app-socat` 由 smpackage 提供。
 - **默认语言**：把 LuCI 的 `option lang` 设为 `zh_cn`，升级时保留用户已保存语言；`diy-common.sh` 会校验替换是否生效。
 
 ## 自定义

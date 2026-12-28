@@ -24,6 +24,30 @@ do
   grep -q "^${sym}$" .config || { echo "ERROR: missing ${sym} in .config" >&2; exit 1; }
 done
 
+# 23.05 的 luci-app-socat 必须来自 smpackage（fw4/uci firewall 实现），
+# 不能是 feeds/luci 里的旧 iptables 版；workflow 已在 feeds install 前删除 luci 版并重建索引。
+socat_link="package/feeds/smpackage/luci-app-socat"
+if [ ! -L "$socat_link" ] || [ ! -f "$socat_link/Makefile" ]; then
+  echo "ERROR: luci-app-socat is not linked from smpackage (${socat_link})" >&2
+  exit 1
+fi
+if [ -e package/feeds/luci/luci-app-socat ] || [ -L package/feeds/luci/luci-app-socat ]; then
+  echo "ERROR: feeds/luci luci-app-socat is still installed; expected smpackage version" >&2
+  exit 1
+fi
+socat_init="feeds/smpackage/luci-app-socat/root/etc/init.d/luci_socat"
+if [ ! -f "$socat_init" ] || ! grep -qF 'uci set firewall.socat=rule' "$socat_init"; then
+  echo "ERROR: smpackage luci-app-socat is not the expected fw4/uci version" >&2
+  exit 1
+fi
+echo "luci-app-socat source: smpackage (uci firewall)"
+grep -q '^CONFIG_PACKAGE_luci-app-socat=y$' .config || {
+  echo "ERROR: CONFIG_PACKAGE_luci-app-socat=y missing from .config" >&2; exit 1; }
+if grep -q '^CONFIG_PACKAGE_luci-app-accesscontrol=y$' .config; then
+  echo "ERROR: CONFIG_PACKAGE_luci-app-accesscontrol must be disabled" >&2
+  exit 1
+fi
+
 # 检查 feeds/luci 23.05 集合包是否仍自带 +luci-app-opkg 依赖（不修改它，仅做诊断/告警）。
 luci_col="feeds/luci/collections/luci/Makefile"
 if [ -f "$luci_col" ]; then
