@@ -27,7 +27,7 @@
 │   └── diy-25.12.sh             # 25.12 入口
 └── configs/
     ├── x86-23.05.config         # LuCI 23.05 使用的固件配置（538 个选中项）
-    └── x86-25.12.config         # LuCI 25.12 使用的固件配置（530 个选中项）
+    └── x86-25.12.config         # LuCI 25.12 使用的固件配置（529 个选中项）
 ```
 
 两个 workflow 各用各的配置：`build-luci-23.05.yml` 读取 `.github/configs/x86-23.05.config`，`build-luci-25.12.yml` 读取 `.github/configs/x86-25.12.config`。
@@ -61,7 +61,7 @@ Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的�
 
 | 分类 | LuCI 23.05 | LuCI 25.12 |
 |---|---|---|
-| 配置文件选中项 | 538 | 530 |
+| 配置文件选中项 | 538 | 529 |
 | LuCI 应用（`luci-app-*`） | 26 个 | 25 个 |
 | 内核模块（`kmod-*`） | 185 个 | 188 个 |
 | Docker 套件 | docker / dockerd / containerd / runc | 另加 docker-compose |
@@ -77,12 +77,12 @@ Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的�
 
 - **passwall**：23.05 含 Xray、SingBox、ShadowsocksR Libev、Shadowsocks Libev、Haproxy、GeoView 与 nftables 透明代理；25.12 含 Xray、SingBox、ShadowsocksR Libev、GeoView 与 nftables 透明代理。
 - **ssr-plus**：Xray、MosDNS、GeoData、HTTP Proxy、Shadowsocks NONE Client/Server 与 nftables 透明代理。
-- **独立组件**：xray-core、sing-box、shadowsocksr-libev（ssr-local/redir/server）、shadowsocks-libev（仅 23.05）、microsocks、ipt2socks、3proxy、dns2socks、dns2tcp、chinadns-ng、v2ray-geoip、v2ray-geosite、geoview、cloudflared、gost（仅 25.12）、easytier（23.05）/ easytier-next（25.12）、daede/daed、nezha-agent_v0、vlmcsd。
+- **独立组件**：xray-core、sing-box、shadowsocksr-libev（ssr-local/redir/server）、shadowsocks-libev（仅 23.05）、microsocks、ipt2socks、3proxy、dns2socks、dns2tcp、chinadns-ng、v2ray-geoip、v2ray-geosite、geoview、cloudflared、easytier（23.05）/ easytier-next（25.12）、daede/daed、nezha-agent_v0、vlmcsd。
 
 ### DNS、内网与文件服务
 
 - **DNS/DHCP**：dnsmasq-full（DHCP / DHCPv6 / ipset / nftset / TFTP）、mosdns、ddns-go、ddns-scripts（aliyun / dnspod / services）。
-- **旁路由 / 内网**：ipset、iptables 与 nftables 透明代理组件、haproxy（仅 23.05）、miniupnpd-iptables（23.05）/ miniupnpd-nftables（25.12）、nlbwmon、wol、6in4。
+- **旁路由 / 内网**：ipset、iptables 与 nftables 透明代理组件、haproxy（仅 23.05）、miniupnpd-nftables（两版均与 firewall4 配套）、nlbwmon、wol、6in4。
 - **服务组件**：ttyd、vsftpd（23.05 为 vsftpd-alt）、socat、taskd、shellsync、tini、qmodem 及其 modem 选项、coremark、smartmontools、lm-sensors。
 - **存储 / 文件系统**：btrfs-progs、e2fsprogs、mkf2fs、parted、lsblk、cfdisk、block-mount、automount、usb-storage/UAS 内核模块；25.12 另有 exfat-fsck、exfat-mkfs、dosfstools。
 
@@ -102,7 +102,7 @@ docker、dockerd、containerd、runc 与 dockerman（LuCI），25.12 额外包�
 | | 仅 23.05 | 仅 25.12 |
 |---|---|---|
 | LuCI 应用 | accesscontrol、design-config、opkg、easytier | package-manager、oui、easytier-next |
-| 代理 / 网络 | shadowsocks-libev、haproxy、passwall 的 Shadowsocks Libev 与 Haproxy 选项 | gost、docker-compose、miniupnpd-nftables（23.05 为 iptables 版） |
+| 代理 / 网络 | shadowsocks-libev、haproxy、passwall 的 Shadowsocks Libev 与 Haproxy 选项 | docker-compose |
 | 存储 / 工具 | — | dosfstools、exfat-fsck、exfat-mkfs、flock、geo2txt |
 | 内核 / 字符集 | kmod-ipt-offload | kmod-fs-msdos、kmod-nls-cp932 / cp936 / cp950、ucode-mod-log / socket |
 
