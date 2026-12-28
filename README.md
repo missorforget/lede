@@ -23,7 +23,7 @@
 ├── scripts/
 │   ├── setup-feeds.sh           # 按 LuCI 分支生成 feeds.conf.default 与 feeds.conf
 │   ├── diy-common.sh            # 两套共用的补丁
-│   ├── diy-23.05.sh             # 23.05 专属版本号补丁
+│   ├── diy-23.05.sh             # 23.05 专属补丁（版本号 / opkg 依赖）
 │   └── diy-25.12.sh             # 25.12 入口
 └── configs/
     ├── x86-23.05.config         # LuCI 23.05 使用的固件配置（517 个选中项）
@@ -109,6 +109,7 @@ docker、dockerd、containerd、runc 与 dockerman（LuCI），25.12 额外包�
 ## 关键补丁说明
 
 - **APK 版本号（仅 23.05）**：`coolsnowwolf/luci` 的 `openwrt-23.05` 分支 `findrev` 会生成 `git-26.267.64294~a52470b`，而 APK 规范要求版本号以数字开头。`diy-23.05.sh` 重写 `scripts/apk-version.sh`，新增 `-e 's/^git-//'`，输出 `26.267.64294~a52470b`，并带自检。
+- **去掉 23.05 的 opkg 依赖**：`coolsnowwolf/luci` 的 `openwrt-23.05` 中 `collections/luci` 强制依赖 `+luci-app-opkg`，会把 `opkg`、`luci-app-opkg` 和翻译一起拉进 APK 固件。`diy-23.05.sh` 在 `defconfig` 前删掉这一条依赖（保留 `luci-compat` + `luci-light`），使配置里的 `opkg` 三项保持关闭；脚本带自检，补丁失效会直接报错。
 - **APK 文件归属冲突**：`diy-common.sh` 给 `package/Makefile` 的 `apk add` 加 `--force-overwrite`，解决 `luci-app-ddns-go` 与 `ddns-go`、`luci-app-vlmcsd` 与 `vlmcsd` 等重复提供文件的问题。
 - **内核调试信息裁剪**：关闭 `CONFIG_KERNEL_DEBUG_INFO`、`CONFIG_KERNEL_DEBUG_INFO_BTF`、`CONFIG_KERNEL_DEBUG_INFO_BTF_MODULES`、`CONFIG_COLLECT_KERNEL_DEBUG`，避免 `pahole -J` 造成 OOM 并显著缩短编译时间。
 - **feeds 清单与清理**：`setup-feeds.sh` 每次重新生成 `feeds.conf.default`（含 packages / luci 三分支注释 / routing / telephony / helloworld / qmodem / video 屏蔽 / targets、oldpackages、custom 注释 / nezha / easytier / smpackage）和 `feeds.conf`（按当前 workflow 动态启用 `openwrt-23.05` 或 `openwrt-25.12`）；`feeds update -a` 后删除 `feeds/smpackage` 中与官方 packages 重复的基础包目录（`base-files`、`dnsmasq`、`firewall*`、`fullconenat`、`libnftnl`、`nftables`、`ppp`、`opkg`、`ucl`、`upx`、`vsftpd*`、`miniupnpd-iptables`、`wireless-regdb`）。

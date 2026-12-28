@@ -30,4 +30,18 @@ case "$converted" in
   *) echo "ERROR: apk-version.sh still produces an invalid APK version" >&2; exit 1 ;;
 esac
 
+# LuCI 23.05 的 luci 集合包硬依赖 +luci-app-opkg（并间接拉入 opkg、opkg 翻译）。
+# 本固件用 APK 打包，opkg 前端无效且与 APK 共存会误导使用；
+# 去掉这一条依赖，保留 luci-compat + luci-light 以及所有显式选中的 LuCI 应用。
+luci_col="feeds/luci/collections/luci/Makefile"
+if grep -q '+luci-app-opkg' "$luci_col"; then
+  sed -i -e '/+luci-app-opkg/d' \
+         -e 's/^\([[:space:]]*+luci-light\)[[:space:]]*\\$/\1/' "$luci_col"
+fi
+if grep -q '+luci-app-opkg' "$luci_col"; then
+  echo "ERROR: failed to drop luci-app-opkg from the luci collection" >&2
+  exit 1
+fi
+echo "luci collection deps: $(sed -n '/^LUCI_DEPENDS/,/^$/p' "$luci_col" | tr '\n' ' ')"
+
 echo "LuCI 23.05 DIY applied."
