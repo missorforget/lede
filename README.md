@@ -21,7 +21,7 @@
 │   ├── build-luci-23.05.yml     # LuCI 23.05 编译 + 自动发版
 │   └── build-luci-25.12.yml     # LuCI 25.12 编译 + 自动发版
 ├── scripts/
-│   ├── setup-feeds.sh           # 按 LuCI 分支生成 feeds.conf
+│   ├── setup-feeds.sh           # 按 LuCI 分支生成 feeds.conf.default 与 feeds.conf
 │   ├── diy-common.sh            # 两套共用的补丁
 │   ├── diy-23.05.sh             # 23.05 专属版本号补丁
 │   └── diy-25.12.sh             # 25.12 入口
@@ -41,15 +41,15 @@
 - `*-squashfs-combined.img.gz`：传统 BIOS 启动
 - `*-squashfs-rootfs.img.gz`：仅根文件系统
 
-Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的配置）、`config.requested`（原始种子配置）、`.manifest`（已安装包清单）、`source-revision.txt`（上游源码 commit）、`config-revision.txt`（本仓库配置 commit）。
+Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的配置）、`config.requested`（原始种子配置）、`.manifest`（已安装包清单）、`source-revision.txt`（上游源码 commit）、`config-revision.txt`（本仓库配置 commit）、`feeds-revisions.txt`（本次拉取的各 feed commit）。
 
 ## 编译流程
 
-1. 检出上游 `coolsnowwolf/lede@master`（完整历史，供 `scripts/getver.sh` 与 toolchain 缓存匹配）。
+1. 每次都从上游全新检出 `coolsnowwolf/lede@master`（`fetch-depth: 0`、`cache: false`，不使用任何源码缓存）。
 2. 检出本仓库 `.github/scripts` 与 `.github/configs`，注入工作区。
-3. 安装编译依赖，按分支生成 `feeds.conf`，执行 `./scripts/feeds update -a`，清理 smpackage 重复基础包目录，再 `./scripts/feeds install -a`。
+3. 安装编译依赖，重新生成 `feeds.conf.default` 与 `feeds.conf`；先 `rm -rf feeds` 再 `./scripts/feeds update -a` 强制全量重新拉取所有 feed，清理 smpackage 重复基础包目录，最后 `./scripts/feeds install -a`。
 4. 复制 `.github/configs/lede-x86-64.config` 为 `.config`，执行对应 `diy-*.sh`，运行 `make defconfig`；被 defconfig 丢弃的包会列在 Step Summary 中。
-5. 复用 `dl` 下载缓存与 `.github/actions/prepare-build` 的 toolchain 缓存，执行 `make` 编译，失败自动降级 `-j1 V=s`。
+5. `rm -rf dl` 清空下载缓存后重新下载全部包源码，由 `.github/actions/prepare-build` 按源码树哈希精确匹配复用预编译 toolchain 二进制（不复用任何固件源码），执行 `make` 编译，失败自动降级 `-j1 V=s`。
 6. 校验镜像 SHA256 后上传 Artifact，并由 `release` job 创建 GitHub Release。
 
 ## 关键补丁说明
@@ -57,7 +57,7 @@ Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的�
 - **APK 版本号（仅 23.05）**：`coolsnowwolf/luci` 的 `openwrt-23.05` 分支 `findrev` 会生成 `git-26.267.64294~a52470b`，而 APK 规范要求版本号以数字开头。`diy-23.05.sh` 重写 `scripts/apk-version.sh`，新增 `-e 's/^git-//'`，输出 `26.267.64294~a52470b`，并带自检。
 - **APK 文件归属冲突**：`diy-common.sh` 给 `package/Makefile` 的 `apk add` 加 `--force-overwrite`，解决 `luci-app-ddns-go` 与 `ddns-go`、`luci-app-vlmcsd` 与 `vlmcsd` 等重复提供文件的问题。
 - **内核调试信息裁剪**：关闭 `CONFIG_KERNEL_DEBUG_INFO`、`CONFIG_KERNEL_DEBUG_INFO_BTF`、`CONFIG_KERNEL_DEBUG_INFO_BTF_MODULES`、`CONFIG_COLLECT_KERNEL_DEBUG`，避免 `pahole -J` 造成 OOM 并显著缩短编译时间。
-- **feeds 清理**：屏蔽 `src-git video`；在 `feeds update -a` 后删除 `feeds/smpackage` 中与官方 packages 重复的基础包目录（`base-files`、`dnsmasq`、`firewall*`、`fullconenat`、`libnftnl`、`nftables`、`ppp`、`opkg`、`ucl`、`upx`、`vsftpd*`、`miniupnpd-iptables`、`wireless-regdb`）。
+- **feeds 清单与清理**：`setup-feeds.sh` 每次重新生成 `feeds.conf.default`（含 packages / luci 三分支注释 / routing / telephony / helloworld / qmodem / video 屏蔽 / targets、oldpackages、custom 注释 / nezha / easytier / smpackage）和 `feeds.conf`（按当前 workflow 动态启用 `openwrt-23.05` 或 `openwrt-25.12`）；`feeds update -a` 后删除 `feeds/smpackage` 中与官方 packages 重复的基础包目录（`base-files`、`dnsmasq`、`firewall*`、`fullconenat`、`libnftnl`、`nftables`、`ppp`、`opkg`、`ucl`、`upx`、`vsftpd*`、`miniupnpd-iptables`、`wireless-regdb`）。
 - **默认语言**：把 LuCI 的 `option lang` 设为 `zh_cn`，升级时保留用户已保存语言。
 
 ## 自定义
