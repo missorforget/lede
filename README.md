@@ -2,14 +2,14 @@
 
 本仓库是 **纯 GitHub Actions 配置仓库**，不包含 LEDE 源码。每次编译时会直接检出上游 `coolsnowwolf/lede` 的 `master` 最新代码，再注入本仓库的 `.config` 和补丁脚本，因此无需手动同步上游。
 
-默认目标：`x86/64 generic`，BIOS + UEFI 镜像，squashfs，APK 包管理，LuCI 默认简体中文。
+默认目标：`x86/64 generic`，BIOS + UEFI 镜像，squashfs，LuCI 默认简体中文；23.05 使用 opkg（ipk）包管理，25.12 使用 APK（apk）包管理。
 
 ## 两个 Workflow
 
-| Workflow | LuCI 分支 | 适用场景 | 版本号补丁 |
+| Workflow | LuCI 分支 | 适用场景 | 包管理 |
 |---|---|---|---|
-| `Build LEDE x86-64 (LuCI 23.05)` | `coolsnowwolf/luci.git;openwrt-23.05` | 保留旧 Lua LuCI / LuCI 3.x 插件生态 | 需要 `scripts/apk-version.sh` 剥掉 `git-` 前缀 |
-| `Build LEDE x86-64 (LuCI 25.12)` | `coolsnowwolf/luci.git;openwrt-25.12` | 新版 ucode 界面，仍保留 `luci-compat` + `luci-lua-runtime` | 不需要 |
+| `Build LEDE x86-64 (LuCI 23.05)` | `coolsnowwolf/luci.git;openwrt-23.05` | 保留旧 Lua LuCI / LuCI 3.x 插件生态 | opkg（ipk）+ `luci-app-opkg` |
+| `Build LEDE x86-64 (LuCI 25.12)` | `coolsnowwolf/luci.git;openwrt-25.12` | 新版 ucode 界面，仍保留 `luci-compat` + `luci-lua-runtime` | APK（apk）+ `luci-app-package-manager` |
 
 两者互不干扰，均为手动触发，可同时运行。编译成功后自动创建 GitHub Release，tag 格式为 `luci-23.05-YYYY.MM.DD-<run>.<attempt>` 或 `luci-25.12-...`。
 
@@ -23,10 +23,10 @@
 ├── scripts/
 │   ├── setup-feeds.sh           # 按 LuCI 分支生成 feeds.conf.default 与 feeds.conf
 │   ├── diy-common.sh            # 两套共用的补丁
-│   ├── diy-23.05.sh             # 23.05 专属补丁（版本号 / opkg 依赖）
+│   ├── diy-23.05.sh             # 23.05 专属校验（opkg 模式 / luci-app-opkg）
 │   └── diy-25.12.sh             # 25.12 入口
 └── configs/
-    ├── x86-23.05.config         # LuCI 23.05 使用的固件配置（517 个选中项）
+    ├── x86-23.05.config         # LuCI 23.05 使用的固件配置（519 个选中项）
     └── x86-25.12.config         # LuCI 25.12 使用的固件配置（510 个选中项）
 ```
 
@@ -57,18 +57,18 @@ Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的�
 
 ## 镜像包含的包
 
-两版镜像的完整已安装包清单以每次 Release 附件里的 `openwrt-x86-64-generic.manifest` 为准；声明式配置见 `.github/configs/x86-23.05.config` 与 `.github/configs/x86-25.12.config`。两版均输出 x86-64 generic、APK、squashfs 的 BIOS/UEFI 双镜像，LuCI 默认简体中文。
+两版镜像的完整已安装包清单以每次 Release 附件里的 `openwrt-x86-64-generic.manifest` 为准；声明式配置见 `.github/configs/x86-23.05.config` 与 `.github/configs/x86-25.12.config`。两版均输出 x86-64 generic、squashfs 的 BIOS/UEFI 双镜像，LuCI 默认简体中文；23.05 为 opkg/ipk，25.12 为 APK。
 
 | 分类 | LuCI 23.05 | LuCI 25.12 |
 |---|---|---|
-| 配置文件选中项 | 517 | 510 |
-| LuCI 应用（`luci-app-*`） | 23 个 | 23 个 |
+| 配置文件选中项 | 519 | 510 |
+| LuCI 应用（`luci-app-*`） | 24 个 | 23 个 |
 | 内核模块（`kmod-*`） | 185 个 | 188 个 |
 | Docker 套件 | docker / dockerd / containerd / runc | 另加 docker-compose |
 
 ### LuCI 应用
 
-- **23.05（23）**：accesscontrol、arpbind、autoreboot、cloudflared、ddns-go、design-config、diskman、dockerman、easytier、filetransfer、firewall、mosdns、nezha-agent_v0、nlbwmon、passwall、socat、ssr-plus、store、ttyd、turboacc、vlmcsd、vsftpd、wol
+- **23.05（24）**：accesscontrol、arpbind、autoreboot、cloudflared、ddns-go、design-config、diskman、dockerman、easytier、filetransfer、firewall、mosdns、nezha-agent_v0、nlbwmon、opkg、passwall、socat、ssr-plus、store、ttyd、turboacc、vlmcsd、vsftpd、wol
 - **25.12（23）**：arpbind、autoreboot、cloudflared、ddns-go、diskman、dockerman、easytier-next、filetransfer、firewall、mosdns、nezha-agent_v0、nlbwmon、oui、package-manager、passwall、socat、ssr-plus、store、ttyd、turboacc、vlmcsd、vsftpd、wol
 
 两版 LuCI 核心均为 `luci` / `luci-base` / `luci-mod-admin-full` / `luci-compat` / `luci-lua-runtime` / `luci-light`，主题为 `bootstrap` 与 `design`，并带对应的 `zh-cn` 语言包。
@@ -101,16 +101,16 @@ docker、dockerd、containerd、runc 与 dockerman（LuCI），25.12 额外包�
 
 | | 仅 23.05 | 仅 25.12 |
 |---|---|---|
-| LuCI 应用 | accesscontrol、design-config、easytier | package-manager、oui、easytier-next |
+| 包管理 | opkg / ipk（`luci-app-opkg`） | APK / apk（`luci-app-package-manager`） |
+| LuCI 应用 | accesscontrol、design-config、easytier、opkg | package-manager、oui、easytier-next |
 | 代理 / 网络 | shadowsocks-libev、haproxy、passwall 的 Shadowsocks Libev 与 Haproxy 选项 | docker-compose |
 | 存储 / 工具 | — | dosfstools、exfat-fsck、exfat-mkfs、flock、geo2txt |
 | 内核 / 字符集 | kmod-ipt-offload | kmod-fs-msdos、kmod-nls-cp932 / cp936 / cp950、ucode-mod-log / socket |
 
 ## 关键补丁说明
 
-- **APK 版本号（仅 23.05）**：`coolsnowwolf/luci` 的 `openwrt-23.05` 分支 `findrev` 会生成 `git-26.267.64294~a52470b`，而 APK 规范要求版本号以数字开头。`diy-23.05.sh` 重写 `scripts/apk-version.sh`，新增 `-e 's/^git-//'`，输出 `26.267.64294~a52470b`，并带自检。
-- **去掉 23.05 的 opkg 依赖**：`coolsnowwolf/luci` 的 `openwrt-23.05` 中 `collections/luci` 强制依赖 `+luci-app-opkg`，会把 `opkg`、`luci-app-opkg` 和翻译一起拉进 APK 固件。`diy-23.05.sh` 在 `defconfig` 前删掉这一条依赖（保留 `luci-compat` + `luci-light`），使配置里的 `opkg` 三项保持关闭；脚本带自检，补丁失效会直接报错。
-- **APK 文件归属冲突**：`diy-common.sh` 给 `package/Makefile` 的 `apk add` 加 `--force-overwrite`，解决 `luci-app-ddns-go` 与 `ddns-go`、`luci-app-vlmcsd` 与 `vlmcsd` 等重复提供文件的问题。
+- **23.05 使用 opkg、25.12 使用 APK**：`x86-23.05.config` 关闭 `CONFIG_USE_APK`（`include/target.mk` 的默认包随之从 `apk-openssl` 切回 `opkg`），显式选中 `opkg`、`luci-app-opkg`、`luci-i18n-opkg-zh-cn`，并由 `diy-23.05.sh` 在 `defconfig` 前校验；`x86-25.12.config` 保持 `CONFIG_USE_APK=y` 与 `luci-app-package-manager`。两版产物格式分别为 `.ipk` 与 `.apk`，不能混用；`luci-app-store`（iStore）按 `USE_APK` 自动选择 `root-opkg` 或 `root-apk` 资源。
+- **文件归属冲突**：`diy-common.sh` 给 `package/Makefile` 加 `--force-overwrite`：25.12 加在 `apk add` 上，23.05（opkg 模式）加在 `opkg install` 上，解决 `luci-app-ddns-go` 与 `ddns-go`、`luci-app-vlmcsd` 与 `vlmcsd` 等重复提供文件的问题；脚本按 `CONFIG_USE_APK` 自检对应分支。
 - **iStore 中文语言包**：`smpackage` 的 `luci-app-store/src/Makefile` 安装翻译时直接用 `$(LUCI_LANGUAGES)` 拼 `po/$(lang)`，而 `luci.mk` 会把 `zh-cn` 重命名为 `zh_Hans`，导致只生成 `iStore.zh-tw.lmo`、缺少 `iStore.zh-cn.lmo`，简体中文下商店回退成英文。`diy-common.sh` 改为用 `LuciPoDir` 定位 `po` 目录并把 `zh_Hans` 还原为 `zh-cn` 后缀，两版镜像都会自带 `/usr/lib/lua/luci/i18n/iStore.zh-cn.lmo`。
 - **内核调试信息裁剪**：关闭 `CONFIG_KERNEL_DEBUG_INFO`、`CONFIG_KERNEL_DEBUG_INFO_BTF`、`CONFIG_KERNEL_DEBUG_INFO_BTF_MODULES`、`CONFIG_COLLECT_KERNEL_DEBUG`，避免 `pahole -J` 造成 OOM 并显著缩短编译时间。
 - **feeds 清单与清理**：`setup-feeds.sh` 每次重新生成 `feeds.conf.default`（含 packages / luci 三分支注释 / routing / telephony / helloworld / qmodem / video 屏蔽 / targets、oldpackages、custom 注释 / nezha / easytier / smpackage）和 `feeds.conf`（按当前 workflow 动态启用 `openwrt-23.05` 或 `openwrt-25.12`）；`feeds update -a` 后删除 `feeds/smpackage` 中与官方 packages 重复的基础包目录（`base-files`、`dnsmasq`、`firewall*`、`fullconenat`、`libnftnl`、`nftables`、`ppp`、`opkg`、`ucl`、`upx`、`vsftpd*`、`miniupnpd-iptables`、`wireless-regdb`）。
@@ -130,3 +130,5 @@ docker、dockerd、containerd、runc 与 dockerman（LuCI），25.12 额外包�
 **日志出现 `Error: The operation was canceled` / `outcome=cancelled`？** 这是任务被主动取消，不是编译错误；真正的编译失败会显示 `Process completed with exit code N` 及 `##[error]`，并在失败时自动上传 `.config`、`feeds.conf`、`logs/` 诊断包。
 
 **某些包在 25.12 下不见了？** 看该 Run 的 Step Summary 中 `Dropped packages` 列表，通常是对应 LuCI 分支或第三方 feed 不再提供该包。
+
+**23.05 为什么没有 `apk` 命令？** 23.05 使用传统 opkg/ipk 生态（图形包管理为 `luci-app-opkg`），`apk` 只用于 25.12；需要 APK 请使用 25.12 镜像。

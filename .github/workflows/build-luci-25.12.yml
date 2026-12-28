@@ -97,6 +97,7 @@ jobs:
 
           grep -Fx 'CONFIG_TARGET_x86_64=y' .config
           grep -Fx 'CONFIG_USE_APK=y' .config
+          grep -Fx 'CONFIG_PACKAGE_luci-app-package-manager=y' .config
 
       - name: Clean source download cache
         run: rm -rf dl
@@ -189,6 +190,7 @@ jobs:
             "- Use *-squashfs-combined.img.gz for legacy BIOS boot." \
             "- The rootfs image contains only the root filesystem." \
             "- LuCI defaults to Simplified Chinese. The manifest lists installed packages." \
+            "- Package manager: APK (apk) with luci-app-package-manager." \
             "- config.seed is the resolved configuration; config.requested is the original seed." \
             "- Build configs from ${config_rev}." > "$RUNNER_TEMP/notes.md"
           gh release create "luci-25.12-$version" \
