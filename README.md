@@ -63,7 +63,7 @@ Release 附件中还包含 `config.seed`（`make defconfig` 后实际生效的�
 |---|---|---|
 | 配置文件选中项 | 512 | 508 |
 | LuCI 应用（`luci-app-*`） | 22 个 | 22 个 |
-| 内核模块（`kmod-*`） | 185 个 | 188 个 |
+| 内核模块（`kmod-*`） | 184 个 | 188 个 |
 | Docker 套件 | docker / dockerd / containerd / runc | 另加 docker-compose |
 
 ### LuCI 应用
