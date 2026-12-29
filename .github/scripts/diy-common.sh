@@ -83,4 +83,31 @@ else
   echo "WARNING: $store_mk not found, skip iStore i18n patch." >&2
 fi
 
+# 5) smpackage 的 luci-app-socat 缺少 /etc/config/socat：
+#    其 Lua controller 在 /etc/config/socat 不存在时直接 return，
+#    25.12（以及 23.05 改用 smp 版后）菜单不会注册，Web 里看不到 Socat。
+#    补上默认配置（与旧 luci 版一致），controller 才会注册 admin/network/socat 菜单。
+socat_dir="feeds/smpackage/luci-app-socat"
+if [ -d "$socat_dir" ]; then
+  socat_cfg="$socat_dir/root/etc/config/socat"
+  if [ ! -f "$socat_cfg" ]; then
+    mkdir -p "$socat_dir/root/etc/config"
+    cat > "$socat_cfg" <<'SOCAT_CFG'
+config global 'global'
+	option enable '0'
+SOCAT_CFG
+  fi
+  if ! grep -qF "config global 'global'" "$socat_cfg"; then
+    echo "ERROR: ${socat_cfg} missing default global section" >&2
+    exit 1
+  fi
+  if [ -f "$socat_dir/luasrc/controller/socat.lua" ] && \
+     ! grep -qF '/etc/config/socat' "$socat_dir/luasrc/controller/socat.lua"; then
+    echo "WARNING: luci-app-socat controller no longer gates on /etc/config/socat" >&2
+  fi
+  echo "luci-app-socat: default /etc/config/socat present (menu registered)"
+else
+  echo "WARNING: $socat_dir not found, skip socat config fix." >&2
+fi
+
 echo "Common DIY applied."
